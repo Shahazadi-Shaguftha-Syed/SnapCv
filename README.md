@@ -1,89 +1,114 @@
-# ⚡ SnapCV — AI-Powered Premium Resume Suite
+# SnapCV
 
-SnapCV is a state-of-the-art resume builder designed for the modern job seeker. Combining high-end aesthetics with cutting-edge AI insights, SnapCV helps you craft resumes that don't just look professional—they win interviews.
+**AI-powered resume builder that roasts your resume, scores it against ATS, and tailors it to any job description — in real time.**
 
-
-## ✨ Core Features
-
-### 📝 Smart Resume Builder
-*   **Real-time Preview:** See your changes instantly with our live rendering engine.
-*   **Dynamic Sections:** Seamlessly manage experience, education, skills, and projects.
-*   **Glassmorphic Design:** A premium, modern UI that makes resume building an enjoyable experience.
-
-
-### 🔥 Roast Mode (AI Powered)
-*   **Brutal Honesty:** Get critical, actionable feedback on your resume content.
-*   **AI Insights:** Powered by advanced language models to identify weak spots in your professional narrative.
-
-### 📊 ATS Checker
-*   **Optimization Score:** Get a real-time "Resume Completeness" and ATS compatibility score.
-*   **Keyword Analysis:** Ensure your resume passes through modern recruitment software.
-
-### 🔍 Job Analyzer
-*   **Role Alignment:** Compare your resume against specific job descriptions to see how well you match.
-*   **Gap Identification:** Find exactly what's missing from your profile for your dream role.
-
-### 📥 Instant Premium PDF
-*   **One-Click Export:** High-quality PDF generation using `jspdf` and `html2canvas`.
-*   **Print-Ready:** Perfectly formatted layouts ready for submission.
+🔗 **Live:** [snap-cv-ebon.vercel.app](https://snap-cv-ebon.vercel.app/)
 
 ---
 
-## 🎨 Design Philosophy
-SnapCV isn't just a tool; it's an experience. Built with a focus on **Visual Excellence**:
-*   **Mesh Gradients:** Dynamic, vibrant backgrounds that feel alive.
-*   **Glassmorphism:** Elegant use of transparency and blur effects.
-*   **Micro-animations:** Subtle transitions that provide delightful user feedback.
-*   **Modern Typography:** Using high-end font pairings for maximum readability.
+## What it does
+
+SnapCV is a full-stack resume tool built around one idea: most resume feedback is vague and useless. SnapCV gives you specific, brutal, actionable feedback powered by an LLM — then lets you fix and export in one place.
+
+Four AI features, each solving a different problem:
+
+- **Roast Mode** — A brutally honest senior-engineer review. Every problem comes paired with the exact fix, not just criticism.
+- **ATS Checker** — Scores your resume against a job description (0–100), surfaces matched and missing keywords, and gives you one concrete improvement.
+- **Job Analyzer** — Reads a job post against your resume and tells you what to emphasize, what to cut, a tailored summary, and an honest fit verdict.
+- **AI Section Rewrite** — Rewrites any resume section into tight, ATS-optimized, action-verb-driven content.
+
+Plus a live editor with real-time preview and one-click PDF export.
 
 ---
 
-## 🛠️ Tech Stack
+## Architecture
 
-### Frontend
-*   **React 19:** Modern component-based architecture.
-*   **Vanilla CSS3:** Advanced styling with custom properties and animations.
-*   **jspdf & html2canvas:** Client-side document generation.
+The interesting part isn't the React UI — it's how the LLM calls are handled.
 
-### Backend (AI Proxy)
-*   **Node.js & Express:** Lightweight proxy for secure AI API communication.
-*   **Integrations:** Designed to work with Groq/Gemini for intelligent resume analysis.
+```
+React (CRA)  ──►  /api/generate  ──►  Groq LLM API
+  frontend       serverless fn         (llama-3.3-70b)
+```
+
+**The API key never touches the client.** All LLM calls route through a serverless proxy (`api/generate.js`) that injects the key server-side from an environment variable. The browser only ever talks to the app's own origin — the Groq credential is never exposed in the bundle, in network requests, or anywhere a user can reach it.
+
+This started as an Express proxy running locally, then migrated to a Vercel serverless function for zero-config deployment with the same security guarantee.
+
+### Structured LLM output
+
+Every AI feature needs machine-readable output, not prose. Each prompt instructs the model to return raw JSON, and the client defensively strips any stray markdown fences before parsing — so a model that occasionally wraps its answer in ```` ```json ```` doesn't break the UI.
 
 ---
 
-## 🚀 Getting Started
+## Tech stack
 
-### 1. Clone the repository
+| Layer | Tools |
+|-------|-------|
+| Frontend | React 19, Create React App |
+| AI proxy | Vercel Serverless Functions |
+| LLM | Groq API (Llama 3.3 70B) |
+| Export | jsPDF, html2canvas |
+| Hosting | Vercel |
+
+---
+
+## Running locally
+
 ```bash
+# 1. Clone
 git clone https://github.com/Shahazadi-Shaguftha-Syed/SnapCv.git
-cd snapcv
-```
+cd SnapCv
 
-### 2. Set up the Server
-```bash
-cd server
+# 2. Install
 npm install
-# Create a .env file with your API keys (GROQ_API_KEY, etc.)
-node index.js
+
+# 3. Add your Groq API key
+echo "GROQ_API_KEY=your_key_here" > .env
+
+# 4. Run with the serverless function locally
+npm i -g vercel
+vercel dev
 ```
 
-### 3. Set up the Frontend
-```bash
-# In a new terminal, from the root directory
-npm install
-npm start
-```
+Get a free Groq API key at [console.groq.com](https://console.groq.com).
 
+> **Note:** Use `vercel dev`, not `npm start` — the app depends on the `/api/generate` serverless function, which `npm start` alone won't run.
 
 ---
 
-## 🤝 Contributing
+## Project structure
 
-Contributions are welcome! Feel free to open an issue or submit a pull request.
+```
+SnapCv/
+├── api/
+│   └── generate.js        # Serverless LLM proxy — keeps the API key server-side
+├── src/
+│   ├── components/
+│   │   ├── RoastMode.jsx
+│   │   ├── ATSChecker.jsx
+│   │   ├── JobAnalyzer.jsx
+│   │   ├── Form.jsx
+│   │   ├── ResumePreview.jsx
+│   │   └── DownloadBtn.jsx
+│   ├── ai.js              # All four AI feature functions + prompt engineering
+│   └── App.js
+├── vercel.json            # SPA routing config
+└── package.json
+```
 
 ---
 
-## 📄 License
+## Roadmap
 
-This project is licensed under the ISC License.
+- [ ] UI overhaul — cleaner editor, better mobile layout
+- [ ] More resume templates
+- [ ] Save/load resumes
+- [ ] Cover letter generation
 
+---
+
+## Author
+
+**Shahazadi Shaguftha Syed** — [GitHub](https://github.com/Shahazadi-Shaguftha-Syed)
+
+Built as a learning project in full-stack development and applied LLM integration.
