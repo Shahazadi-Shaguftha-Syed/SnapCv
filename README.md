@@ -70,10 +70,6 @@ npm i -g vercel
 vercel dev
 ```
 
-Get a free Groq API key at [console.groq.com](https://console.groq.com).
-
-> **Note:** Use `vercel dev`, not `npm start` — the app depends on the `/api/generate` serverless function, which `npm start` alone won't run.
-
 ---
 
 ## Project structure
