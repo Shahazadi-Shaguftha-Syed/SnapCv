@@ -1,29 +1,37 @@
-async function callAI(prompt) {
+async function callAI(prompt, schema) {
+  let response;
   try {
-    const response = await fetch("/api/generate", {
+    response = await fetch("/api/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         messages: [{ role: "user", content: prompt }],
+        ...(schema ? { schema } : {}),
       }),
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || `Server error: ${response.status}`);
-    }
-
-    if (!data.content || !data.content[0] || !data.content[0].text) {
-      console.error("Malformed AI response:", data);
-      throw new Error("Invalid AI response format");
-    }
-
-    return data.content[0].text;
-  } catch (err) {
-    console.error("AI Call Error:", err);
-    throw err;
+  } catch {
+    throw new Error("Couldn't reach the server. Check your connection and retry.");
   }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The server sent an unreadable response. Please try again.");
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error || `Server error: ${response.status}`);
+  }
+
+  if (schema) {
+    if (!data.data) throw new Error("The AI's answer was incomplete. Please try again.");
+    return data.data;
+  }
+
+  const text = data.content?.[0]?.text;
+  if (!text) throw new Error("The AI's answer was empty. Please try again.");
+  return text;
 }
 
 export async function rewriteWithAI(section, content) {
@@ -38,7 +46,8 @@ export async function checkATS(resumeData, jobDescription) {
     .map(([k, v]) => `${k}: ${v}`)
     .join("\n");
 
-  const result = await callAI(`You are an ATS expert. Compare this resume against the job description and return ONLY a JSON object with no markdown, no backticks, just raw JSON:
+  return await callAI(
+    `You are an ATS expert. Compare this resume against the job description and return a JSON object:
 {
   "score": <number 0-100>,
   "matchedKeywords": ["keyword1", "keyword2"],
@@ -50,16 +59,14 @@ Resume:
 ${resumeText}
 
 Job Description:
-${jobDescription}`);
-
-  try {
-    // Clean potential markdown if AI ignored instructions
-    const cleanedResult = result.replace(/```json|```/g, "").trim();
-    return JSON.parse(cleanedResult);
-  } catch (e) {
-    console.error("JSON Parse Error (ATS):", result);
-    throw new Error("AI returned invalid JSON for ATS check");
-  }
+${jobDescription}`,
+    {
+      score: "number",
+      matchedKeywords: "string[]",
+      missingKeywords: "string[]",
+      suggestion: "string",
+    }
+  );
 }
 
 export async function roastResume(resumeData) {
@@ -68,21 +75,18 @@ export async function roastResume(resumeData) {
     .map(([k, v]) => `${k}: ${v}`)
     .join("\n");
 
-  const result = await callAI(`You are a brutally honest senior software engineer doing a resume review. Roast this resume hard but helpfully. Be specific, funny, and direct. For each problem, give the exact fix. Return ONLY a JSON array, no markdown, no backticks:
-[
-  { "roast": "your roast here", "fix": "exact fix here" }
-]
+  const data = await callAI(
+    `You are a brutally honest senior software engineer doing a resume review. Roast this resume hard but helpfully. Be specific, funny, and direct. For each problem, give the exact fix. Return a JSON object with one key "items", an array of:
+{ "roast": "your roast here", "fix": "exact fix here" }
 
 Resume:
-${resumeText}`);
+${resumeText}`,
+    { items: "array" }
+  );
 
-  try {
-    const cleanedResult = result.replace(/```json|```/g, "").trim();
-    return JSON.parse(cleanedResult);
-  } catch (e) {
-    console.error("JSON Parse Error (Roast):", result);
-    throw new Error("AI returned invalid JSON for Roast");
-  }
+  return data.items.filter(
+    (i) => i && typeof i.roast === "string" && typeof i.fix === "string"
+  );
 }
 
 export async function analyzeJob(resumeData, jobDescription) {
@@ -91,7 +95,8 @@ export async function analyzeJob(resumeData, jobDescription) {
     .map(([k, v]) => `${k}: ${v}`)
     .join("\n");
 
-  const result = await callAI(`You are a senior career coach. Analyze this job description against the candidate's resume and return ONLY a JSON object, no markdown, no backticks:
+  return await callAI(
+    `You are a senior career coach. Analyze this job description against the candidate's resume and return a JSON object:
 {
   "companyVibe": "<what this company really wants in 1 sentence>",
   "highlight": ["skill to emphasize 1", "skill 2", "skill 3"],
@@ -104,13 +109,13 @@ Resume:
 ${resumeText}
 
 Job Description:
-${jobDescription}`);
-
-  try {
-    const cleanedResult = result.replace(/```json|```/g, "").trim();
-    return JSON.parse(cleanedResult);
-  } catch (e) {
-    console.error("JSON Parse Error (Analyzer):", result);
-    throw new Error("AI returned invalid JSON for Job Analysis");
-  }
+${jobDescription}`,
+    {
+      companyVibe: "string",
+      highlight: "string[]",
+      remove: "string[]",
+      rewrittenSummary: "string",
+      verdict: "string",
+    }
+  );
 }
